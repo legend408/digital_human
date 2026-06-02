@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Encoding">
+    <file url="file://$PROJECT_DIR$/1/SystemController.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/2/DigitalHuman.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/2/Person.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/2/main.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/3/ChatBot.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/3/SystemController.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/3/main.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/4/CommandRecognizer.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/4/main.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/5/Calculator.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/5/Calculator.h" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/5/MusicPlayer.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/5/MusicPlayer.h" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/5/WeatherService.cpp" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/5/WeatherService.h" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/5/main.cpp" charset="UTF-8" />
+  </component>
+</project>
