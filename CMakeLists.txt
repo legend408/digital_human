@@ -13,26 +13,24 @@ if (WIN32)
     endif ()
 endif ()
 
-# 最终整合版：对应课程设计里的“C++智能数字人助手”
-# 运行这个目标时，程序入口是 1/main.cpp。
 add_executable(digital_human_assistant
         1/main.cpp
         1/SystemController.cpp
         2/Person.cpp
         2/DigitalHuman.cpp
-        3/ChatBot.cpp
-        4/CommandRecognizer.cpp
-        5/WeatherService.cpp
-        5/MusicPlayer.cpp
-        5/Calculator.cpp
+        3.1/ChatBot.cpp
+        4.1/CommandRecognizer.cpp
+        5.1/WeatherService.cpp
+        5.1/MusicPlayer.cpp
+        5.1/Calculator.cpp
         6/FileManager.cpp
 )
 
 target_include_directories(digital_human_assistant PRIVATE
         1
         2
-        3
-        4
-        5
+        3.1
+        4.1
+        5.1
         6
 )

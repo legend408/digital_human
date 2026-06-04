@@ -12,7 +12,6 @@ int main()
 				    int choice;
 					    while (true)
 						    {
-							        // 主菜单
 								cout << "\n===== 多功能助手 =====" << endl;
 								cout << "1. 天气查询" << endl;
 								cout << "2. 音乐播放" << endl;

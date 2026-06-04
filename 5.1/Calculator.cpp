@@ -62,4 +62,3 @@ void Calculator::showOperator()
 						return result;
 					   }
 
-

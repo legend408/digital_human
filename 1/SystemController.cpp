@@ -19,7 +19,7 @@ static bool parseExpression(const string& input, double& a, char& op, double& b)
     size_t opPos = string::npos;
     for (size_t i = 1; i < expression.size(); ++i) {
         char ch = expression[i];
-        if (ch == '+' || ch == '-' || ch == '*' || ch == '/') {
+        if (ch == '+' || ch == '-' || ch == '*' || ch == '/' || ch == '%') {
             opPos = i;
             op = ch;
             break;
@@ -51,7 +51,7 @@ static bool parseExpression(const string& input, double& a, char& op, double& b)
 }
 
 void SystemController::showMenu() {
-    cout << "\n====== C++智能数字人助手 ======\n";
+    cout << "\n====== 模拟数字人 ======\n";
     cout << "1. 查看数字人形象\n";
     cout << "2. 修改数字人信息\n";
     cout << "3. 文字聊天\n";
@@ -60,6 +60,7 @@ void SystemController::showMenu() {
     cout << "6. 查看聊天记录\n";
     cout << "7. 清空聊天记录\n";
     cout << "8. 系统说明\n";
+    cout << "9. 修改数字人表情\n";
     cout << "0. 退出系统\n";
     cout << "选择功能: ";
 }
@@ -73,13 +74,26 @@ void SystemController::handleChoice(int choice) {
         cout << "姓名: ";
 		cin >> name;
         cout << "年龄: ";
-        cin >> age;
+        while (!(cin >> age) || age < 0) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "年龄必须是非负整数，请重新输入: ";
+        }
         cout << "性别: ";
         cin >> gender;
         cout << "性格: ";
 		cin >> personality;
         human.setInfo(name, age, gender, personality);
 		cout << "数字人信息修改成功！\n";
+    }
+    else if (choice == 9) {
+        string emotion;
+        human.showEmotion();
+        cout << "请输入新的表情: ";
+        cin >> emotion;
+        human.changeEmotion(emotion);
+        cout << "数字人表情修改成功！\n";
+        human.showEmotion();
     }
     else if (choice == 3) {
         string input;
@@ -131,18 +145,31 @@ void SystemController::handleChoice(int choice) {
 			}
 			if (func.find("音乐") != string::npos) {
 				string songName;
+                music.showSongList();
 				while (true) {
-					cout << "请输入歌曲名，输入 q 返回功能命令中心：";
+					cout << "请输入歌曲名，或输入 暂停 / 停止 / 歌单，输入 q 返回功能命令中心：";
 					cin >> songName;
 					if (songName == "q") {
 						cout << "已退出音乐模块，返回功能命令中心。\n";
 						break;
 					}
-					music.playMusic(songName);
+                    if (songName == "暂停") {
+                        music.pauseMusic();
+                    }
+                    else if (songName == "停止") {
+                        music.stopMusic();
+                    }
+                    else if (songName == "歌单") {
+                        music.showSongList();
+                    }
+                    else {
+					    music.playMusic(songName);
+                    }
 				}
 			}
 			else if (func.find("天气") != string::npos) {
 				string city;
+                weather.showSupportCity();
 				while (true) {
 					cout << "请输入城市，输入 q 返回功能命令中心：";
 					cin >> city;
@@ -155,6 +182,7 @@ void SystemController::handleChoice(int choice) {
 			}
 			else if (func.find("计算") != string::npos) {
 				string expression;
+                calculator.showOperator();
 				cin.ignore(numeric_limits<streamsize>::max(), '\n');
 				while (true) {
 					cout << "请输入算式，例如 5 + 3 或 89-9=，输入 q 返回功能命令中心：";
@@ -168,7 +196,7 @@ void SystemController::handleChoice(int choice) {
 					char op;
 					double b;
 					if (!parseExpression(expression, a, op, b)) {
-						cout << "算式格式错误，请输入类似 5 + 3、89-9=、10/2 的四则运算。\n";
+						cout << "算式格式错误，请输入类似 5 + 3、89-9=、10/2、5%2 的运算。\n";
 						continue;
 					}
 
@@ -206,8 +234,8 @@ void SystemController::handleChoice(int choice) {
     }
 }
 void SystemController::run() {
-	int choice;
-	do {
+	while (true) {
+        int choice = -1;
 		showMenu();
 		if (!(cin >> choice)) {
 			cin.clear();
@@ -216,10 +244,11 @@ void SystemController::run() {
 			continue;
 		}
 		handleChoice(choice);
-    } while (choice != 0);
+        if (choice == 0) {
+            break;
+        }
+    }
 }
-
-
 
 
 
