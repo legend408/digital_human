@@ -1,4 +1,5 @@
 #include "ChatBot.h"
+#include "../lib/json_utils.h"
 #include <fstream>
 #include <iostream>
 #include <cstdlib>
@@ -116,22 +117,6 @@ void ChatBot::saveToHistory(string q, string a) {
 
 // ==================== DeepSeek API 相关 ====================
 
-string ChatBot::escapeJson(string s) {
-	string result;
-	for (size_t i = 0; i < s.size(); i++) {
-		char c = s[i];
-		switch (c) {
-			case '"':  result += "\\\""; break;
-			case '\\': result += "\\\\"; break;
-			case '\n': result += "\\n";  break;
-			case '\r': result += "\\r";  break;
-			case '\t': result += "\\t";  break;
-			default:   result += c;      break;
-		}
-	}
-	return result;
-}
-
 string ChatBot::execCurl(string cmd) {
 	string result;
 	FILE* pipe = _popen(cmd.c_str(), "r");
@@ -145,14 +130,10 @@ string ChatBot::execCurl(string cmd) {
 }
 
 string ChatBot::callDeepSeekAPI(string question) {
-	// 转义用户输入
-	string escaped = escapeJson(question);
+	// 用 json_utils 构建请求体（自动处理转义）
+	string body = json_utils::buildChatRequest("deepseek-chat", question);
 
-	// 构造 JSON 请求体
-	string body = "{\"model\":\"deepseek-chat\",\"messages\":[{\"role\":\"user\",\"content\":\""
-	              + escaped + "\"}]}";
-
-	// 写入临时文件，避免命令行转义问题
+	// 写入临时文件
 	string tempFile = "api_request_temp.json";
 	ofstream fout(tempFile);
 	if (!fout.is_open()) {
@@ -169,55 +150,21 @@ string ChatBot::callDeepSeekAPI(string question) {
 
 	// 执行请求
 	string response = execCurl(cmd);
-
-	// 清理临时文件
 	remove(tempFile.c_str());
 
-	// 解析响应
 	if (response.empty()) {
 		return "API调用失败：无响应，请检查网络连接。";
 	}
 
-	string content = parseAPIResponse(response);
+	// 用 json_utils 解析响应
+	if (json_utils::hasError(response)) {
+		return "API返回错误，请检查API Key是否正确。";
+	}
+
+	string content = json_utils::extractContent(response);
 	if (content.empty()) {
-		// API 返回了内容但解析失败，可能是报错
-		if (response.find("\"error\"") != string::npos) {
-			return "API返回错误，请检查API Key是否正确。";
-		}
 		return "API返回格式异常，请稍后重试。";
 	}
 
-	return content;
-}
-
-string ChatBot::parseAPIResponse(string json) {
-	// 查找 "content":" 标记
-	string marker = "\"content\":\"";
-	size_t pos = json.find(marker);
-	if (pos == string::npos) return "";
-
-	pos += marker.length();
-	string content;
-	bool escaping = false;
-
-	for (size_t i = pos; i < json.length(); i++) {
-		if (escaping) {
-			switch (json[i]) {
-				case 'n': content += '\n'; break;
-				case 't': content += '\t'; break;
-				case 'r': content += '\r'; break;
-				case '\\': content += '\\'; break;
-				case '"': content += '"'; break;
-				default: content += json[i]; break;
-			}
-			escaping = false;
-		} else if (json[i] == '\\') {
-			escaping = true;
-		} else if (json[i] == '"') {
-			break;  // 到达 content 结束位置
-		} else {
-			content += json[i];
-		}
-	}
 	return content;
 }
