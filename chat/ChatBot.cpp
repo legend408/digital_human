@@ -1,5 +1,5 @@
 #include "ChatBot.h"
-#include "../lib/json_utils.h"
+#include "json_utils.h"
 #include <fstream>
 #include <iostream>
 #include <cstdlib>
