@@ -1,0 +1,10 @@
+# DeepSeek API Key（包含敏感信息，不应提交到仓库）
+api_key.txt
+
+# 编译产物
+*.exe
+*.o
+*.obj
+
+# 临时文件
+api_request_temp.json
