@@ -23,9 +23,12 @@ class ChatBot
 		string apiKey;
 		bool apiEnabled;
 		string callDeepSeekAPI(string question);
+		string callDeepSeekAPIStreaming(string question);
 		string parseAPIResponse(string json);
+		string parseStreamChunk(string json);
 		static string escapeJson(string s);
 		string execCurl(string cmd);
+		string execCurlStreaming(string cmd);
 };
 	
     

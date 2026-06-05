@@ -7,7 +7,7 @@
 | 功能 | 说明 |
 |------|------|
 | 🧑 数字人形象 | 查看/修改数字人的姓名、年龄、性别、性格、表情 |
-| 💬 智能聊天 | 接入 DeepSeek API，支持真正的 AI 自然语言对话 |
+| 💬 智能聊天 | 接入 DeepSeek API，SSE 流式逐字打印，真正的 AI 自然语言对话 |
 | 🎤 模拟语音识别 | 输入文本模拟语音命令，自动识别命令类型 |
 | 🛠 功能命令中心 | 天气查询 / 音乐播放 / 计算器 |
 | 📝 聊天记录 | 自动保存、查看、清空聊天记录 |
@@ -152,8 +152,8 @@ sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 |------|------|
 | 语言 | C++17 |
 | 构建 | CMake 3.20+ / g++ 命令行 |
-| AI 接口 | DeepSeek Chat API（OpenAI 兼容格式） |
-| HTTP 调用 | Windows 系统自带 `curl.exe` + `_popen()` |
+| AI 接口 | DeepSeek Chat API（OpenAI 兼容格式，SSE 流式传输） |
+| HTTP 调用 | Windows 系统自带 `curl.exe` + `_popen()`（`-N` 无缓冲） |
 | 数据存储 | 纯文本文件（`chat_record.txt`） |
 
 ## 开发成员

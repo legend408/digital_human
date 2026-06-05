@@ -82,7 +82,7 @@ ChatBot::ChatBot() {
 string ChatBot::getReply(string question) {
 	string ans;
 	if (apiEnabled) {
-		ans = callDeepSeekAPI(question);
+		ans = callDeepSeekAPIStreaming(question);
 	} else {
 		ans = matchKeyword(question);
 	}
@@ -142,6 +142,111 @@ string ChatBot::execCurl(string cmd) {
 	}
 	_pclose(pipe);
 	return result;
+}
+
+// ==================== SSE 流式回复（逐字打印） ====================
+
+string ChatBot::execCurlStreaming(string cmd) {
+	string fullContent;
+	FILE* pipe = _popen(cmd.c_str(), "r");
+	if (!pipe) return "";
+
+	char buffer[4096];
+	while (fgets(buffer, sizeof(buffer), pipe) != NULL) {
+		string line(buffer);
+
+		// SSE 事件以 "data: " 开头
+		if (line.find("data: ") != 0) continue;
+
+		string data = line.substr(6); // 去掉 "data: "
+		// 去除末尾的 \r\n
+		while (!data.empty() && (data.back() == '\r' || data.back() == '\n')) {
+			data.pop_back();
+		}
+
+		// 流结束标志
+		if (data == "[DONE]") break;
+		if (data.empty()) continue;
+
+		// 解析 chunk 中的增量内容
+		string chunk = parseStreamChunk(data);
+		if (!chunk.empty()) {
+			fullContent += chunk;
+			cout << chunk << flush;  // 逐字打印到终端
+		}
+	}
+	_pclose(pipe);
+	return fullContent;
+}
+
+string ChatBot::callDeepSeekAPIStreaming(string question) {
+	// 构造带 stream:true 的请求体
+	string escaped = escapeJson(question);
+	string body = "{\"model\":\"deepseek-chat\",\"messages\":[{\"role\":\"user\",\"content\":\""
+	              + escaped + "\"}],\"stream\":true}";
+
+	// 写入临时文件
+	string tempFile = "api_request_temp.json";
+	ofstream fout(tempFile);
+	if (!fout.is_open()) {
+		return "API调用失败：无法创建请求临时文件";
+	}
+	fout << body;
+	fout.close();
+
+	// curl -N 关闭输出缓冲，确保 SSE 数据实时到达
+	string cmd = "curl -s -N https://api.deepseek.com/chat/completions "
+	             "-H \"Content-Type: application/json\" "
+	             "-H \"Authorization: Bearer " + apiKey + "\" "
+	             "-d @\"" + tempFile + "\"";
+
+	// 先输出一行提示
+	cout << endl;
+
+	// 执行流式请求
+	string fullContent = execCurlStreaming(cmd);
+	remove(tempFile.c_str());
+
+	if (fullContent.empty()) {
+		return "API调用失败：无响应，请检查网络连接。";
+	}
+
+	cout << endl; // 回复结束，换行
+	return fullContent;
+}
+
+string ChatBot::parseStreamChunk(string json) {
+	// SSE chunk 格式: {"choices":[{"delta":{"content":"文本"},"index":0}]}
+	// 注意：streaming 模式下字段是 delta，非 streaming 是 message
+	string marker = "\"delta\":{\"content\":\"";
+	size_t pos = json.find(marker);
+	if (pos == string::npos) return "";
+
+	pos += marker.length();
+	string content;
+	bool escaping = false;
+
+	for (size_t i = pos; i < json.length(); i++) {
+		char c = json[i];
+		if (escaping) {
+			switch (c) {
+				case '"':  content += '"';  break;
+				case '\\': content += '\\'; break;
+				case 'n':  content += '\n'; break;
+				case 'r':  content += '\r'; break;
+				case 't':  content += '\t'; break;
+				default:   content += c;    break;
+			}
+			escaping = false;
+		} else if (c == '\\') {
+			escaping = true;
+		} else if (c == '"') {
+			break;
+		} else {
+			content += c;
+		}
+	}
+	return content;
 }
 
 string ChatBot::callDeepSeekAPI(string question) {
