@@ -234,6 +234,7 @@ void SystemController::handleChoice(int choice) {
     }
 }
 void SystemController::run() {
+	registerTools();
 	while (true) {
         int choice = -1;
 		showMenu();
@@ -248,6 +249,79 @@ void SystemController::run() {
             break;
         }
     }
+}
+
+void SystemController::registerTools() {
+	chatBot.setToolCallback([this](string toolName, string args) -> string {
+		stringstream capture;
+		streambuf* oldCout = cout.rdbuf(capture.rdbuf());
+
+		if (toolName == "weather") {
+			string marker = "\"city\":\"";
+			size_t p = args.find(marker);
+			if (p != string::npos) {
+				p += marker.length();
+				string city;
+				while (p < args.length() && args[p] != '"') city += args[p++];
+				weather.queryWeather(city);
+			} else {
+				cout << "参数错误，请输入城市名";
+			}
+		}
+		else if (toolName == "music") {
+			string action, song;
+			size_t ap = args.find("\"action\":\"");
+			if (ap != string::npos) {
+				ap += 10;
+				while (ap < args.length() && args[ap] != '"') action += args[ap++];
+			}
+			size_t sp = args.find("\"song\":\"");
+			if (sp != string::npos) {
+				sp += 8;
+				while (sp < args.length() && args[sp] != '"') song += args[sp++];
+			}
+			if (action == "歌单" || action == "list") {
+				music.showSongList();
+			} else if (action == "暂停" || action == "pause") {
+				music.pauseMusic();
+			} else if (action == "停止" || action == "stop") {
+				music.stopMusic();
+			} else if ((action == "play" || action.empty()) && !song.empty()) {
+				music.playMusic(song);
+			} else {
+				cout << "音乐操作参数不正确，可用: 歌单/暂停/停止/播放+歌曲名";
+			}
+		}
+		else if (toolName == "calculator") {
+			string marker = "\"expr\":\"";
+			size_t p = args.find(marker);
+			if (p != string::npos) {
+				p += marker.length();
+				string expr;
+				while (p < args.length() && args[p] != '"') expr += args[p++];
+				size_t i = 0;
+				string num1, num2;
+				char op = 0;
+				while (i < expr.length() && (isdigit(expr[i]) || expr[i]=='.' || expr[i]=='-')) num1 += expr[i++];
+				if (i < expr.length()) { op = expr[i]; i++; }
+				while (i < expr.length()) num2 += expr[i++];
+				if (op && !num1.empty() && !num2.empty()) {
+					double a = stod(num1), b = stod(num2);
+					calculator.calculate(a, b, op);
+				} else {
+					cout << "算式格式错误，请输入类似 5+3 的运算";
+				}
+			} else {
+				cout << "参数错误，请输入算式";
+			}
+		}
+		else {
+			cout << "未知工具: " << toolName;
+		}
+
+		cout.rdbuf(oldCout);
+		return capture.str();
+	});
 }
 
 

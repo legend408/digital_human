@@ -7,6 +7,7 @@
 #include "Calculator.h"
 #include "FileManager.h"
 #include <string>
+#include <sstream>
 using namespace std;
 class SystemController {
 private:
@@ -21,5 +22,6 @@ public:
     void run();
     void showMenu();
     void handleChoice(int choice);
+    void registerTools();
 };
 
