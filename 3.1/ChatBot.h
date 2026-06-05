@@ -26,6 +26,7 @@ class ChatBot
 		string parseAPIResponse(string json);
 		static string escapeJson(string s);
 		string execCurl(string cmd);
+		string buildMessagesJSON(string question);
 };
 	
     

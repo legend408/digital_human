@@ -132,6 +132,30 @@ string ChatBot::escapeJson(string s) {
 	return result;
 }
 
+string ChatBot::buildMessagesJSON(string question) {
+	// 构造完整的 messages 数组，包含历史上下文
+	// 格式: [{"role":"system","content":"..."}, {"role":"user","content":"..."}, {"role":"assistant","content":"..."}, ...]
+	string messages = "[";
+
+	// 1. System prompt — 设定数字人角色
+	messages += "{\"role\":\"system\",\"content\":\"你是数字人助手，性格友好活泼，"
+	            "回答简洁在200字以内，用中文回复。\"}";
+
+	// 2. 历史对话（已保存的 Q&A 对）
+	// chatHistory 最多保留 MAX_HISTORY=5 轮，防止 token 爆炸
+	for (size_t i = 0; i < chatHistory.size(); i++) {
+		string q = chatHistory[i].first;
+		string a = chatHistory[i].second;
+		messages += ",{\"role\":\"user\",\"content\":\"" + escapeJson(q) + "\"}";
+		messages += ",{\"role\":\"assistant\",\"content\":\"" + escapeJson(a) + "\"}";
+	}
+
+	// 3. 当前问题
+	messages += ",{\"role\":\"user\",\"content\":\"" + escapeJson(question) + "\"}";
+	messages += "]";
+	return messages;
+}
+
 string ChatBot::execCurl(string cmd) {
 	string result;
 	FILE* pipe = _popen(cmd.c_str(), "r");
@@ -145,14 +169,11 @@ string ChatBot::execCurl(string cmd) {
 }
 
 string ChatBot::callDeepSeekAPI(string question) {
-	// 转义用户输入
-	string escaped = escapeJson(question);
+	// 用 buildMessagesJSON 构造完整消息数组（含历史上下文）
+	string messages = buildMessagesJSON(question);
+	string body = "{\"model\":\"deepseek-chat\",\"messages\":" + messages + "}";
 
-	// 构造 JSON 请求体
-	string body = "{\"model\":\"deepseek-chat\",\"messages\":[{\"role\":\"user\",\"content\":\""
-	              + escaped + "\"}]}";
-
-	// 写入临时文件，避免命令行转义问题
+	// 写入临时文件
 	string tempFile = "api_request_temp.json";
 	ofstream fout(tempFile);
 	if (!fout.is_open()) {
@@ -167,20 +188,15 @@ string ChatBot::callDeepSeekAPI(string question) {
 	             "-H \"Authorization: Bearer " + apiKey + "\" "
 	             "-d @\"" + tempFile + "\"";
 
-	// 执行请求
 	string response = execCurl(cmd);
-
-	// 清理临时文件
 	remove(tempFile.c_str());
 
-	// 解析响应
 	if (response.empty()) {
 		return "API调用失败：无响应，请检查网络连接。";
 	}
 
 	string content = parseAPIResponse(response);
 	if (content.empty()) {
-		// API 返回了内容但解析失败，可能是报错
 		if (response.find("\"error\"") != string::npos) {
 			return "API返回错误，请检查API Key是否正确。";
 		}
