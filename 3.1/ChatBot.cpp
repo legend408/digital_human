@@ -223,7 +223,7 @@ vector<ToolCall> ChatBot::parseToolCalls(string json) {
 		size_t argsPos = json.find("\"arguments\":\"", namePos);
 		if (argsPos == string::npos || argsPos > json.find("]", pos)) break;
 
-		argsPos += 14;
+		argsPos += 13; // "arguments":" is 13 chars
 		string args;
 		bool escaping = false;
 		while (argsPos < json.length()) {

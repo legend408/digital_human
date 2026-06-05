@@ -256,13 +256,17 @@ void SystemController::registerTools() {
 		stringstream capture;
 		streambuf* oldCout = cout.rdbuf(capture.rdbuf());
 
+		// 去除 args 中的空格，兼容 LLM 生成的 {"city": "北京"} 和 {"city":"北京"}
+		string compact;
+		for (char c : args) if (c != ' ') compact += c;
+
 		if (toolName == "weather") {
 			string marker = "\"city\":\"";
-			size_t p = args.find(marker);
+			size_t p = compact.find(marker);
 			if (p != string::npos) {
 				p += marker.length();
 				string city;
-				while (p < args.length() && args[p] != '"') city += args[p++];
+				while (p < compact.length() && compact[p] != '"') city += compact[p++];
 				weather.queryWeather(city);
 			} else {
 				cout << "参数错误，请输入城市名";
@@ -270,15 +274,15 @@ void SystemController::registerTools() {
 		}
 		else if (toolName == "music") {
 			string action, song;
-			size_t ap = args.find("\"action\":\"");
+			size_t ap = compact.find("\"action\":\"");
 			if (ap != string::npos) {
 				ap += 10;
-				while (ap < args.length() && args[ap] != '"') action += args[ap++];
+				while (ap < compact.length() && compact[ap] != '"') action += compact[ap++];
 			}
-			size_t sp = args.find("\"song\":\"");
+			size_t sp = compact.find("\"song\":\"");
 			if (sp != string::npos) {
 				sp += 8;
-				while (sp < args.length() && args[sp] != '"') song += args[sp++];
+				while (sp < compact.length() && compact[sp] != '"') song += compact[sp++];
 			}
 			if (action == "歌单" || action == "list") {
 				music.showSongList();
@@ -294,11 +298,11 @@ void SystemController::registerTools() {
 		}
 		else if (toolName == "calculator") {
 			string marker = "\"expr\":\"";
-			size_t p = args.find(marker);
+			size_t p = compact.find(marker);
 			if (p != string::npos) {
 				p += marker.length();
 				string expr;
-				while (p < args.length() && args[p] != '"') expr += args[p++];
+				while (p < compact.length() && compact[p] != '"') expr += compact[p++];
 				size_t i = 0;
 				string num1, num2;
 				char op = 0;
