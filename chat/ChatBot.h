@@ -3,6 +3,7 @@
 #include <map>
 #include <deque>
 #include <utility>
+#include <cstdio>
 using namespace std;
 class ChatBot
 {
@@ -17,6 +18,12 @@ class ChatBot
 	    static const int MAX_HISTORY;
 	    string matchKeyword(string question);
 	    void saveToHistory(string q,string a);
+
+		// === DeepSeek API 相关 ===
+		string apiKey;
+		bool apiEnabled;
+		string callDeepSeekAPI(string question);
+		string execCurl(string cmd);
 };
 	
     

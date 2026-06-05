@@ -14,23 +14,24 @@ if (WIN32)
 endif ()
 
 add_executable(digital_human_assistant
-        1/main.cpp
-        1/SystemController.cpp
-        2/Person.cpp
-        2/DigitalHuman.cpp
-        3.1/ChatBot.cpp
-        4.1/CommandRecognizer.cpp
-        5.1/WeatherService.cpp
-        5.1/MusicPlayer.cpp
-        5.1/Calculator.cpp
-        6/FileManager.cpp
+        app/main.cpp
+        app/SystemController.cpp
+        human/Person.cpp
+        human/DigitalHuman.cpp
+        chat/ChatBot.cpp
+        command/CommandRecognizer.cpp
+        services/WeatherService.cpp
+        services/MusicPlayer.cpp
+        services/Calculator.cpp
+        storage/FileManager.cpp
 )
 
 target_include_directories(digital_human_assistant PRIVATE
-        1
-        2
-        3.1
-        4.1
-        5.1
-        6
+        app
+        human
+        chat
+        command
+        services
+        storage
+        lib
 )
