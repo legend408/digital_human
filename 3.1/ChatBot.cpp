@@ -60,12 +60,10 @@ ChatBot::ChatBot() {
 	if (fin.is_open()) {
 		string line;
 		while (getline(fin, line)) {
-			// 去除首尾空白
 			size_t start = line.find_first_not_of(" \t\r\n");
 			size_t end = line.find_last_not_of(" \t\r\n");
 			if (start == string::npos) continue;
 			string trimmed = line.substr(start, end - start + 1);
-			// 跳过注释行，只接受以 sk- 开头的有效 key
 			if (!trimmed.empty() && trimmed[0] != '#' &&
 			    trimmed.find("sk-") == 0) {
 				apiKey = trimmed;
@@ -152,7 +150,6 @@ string ChatBot::callDeepSeekAPI(string question) {
 	if (onToolCall) {
 		return executeAgentLoop(question);
 	}
-	// 未注册工具回调时，走普通聊天（无 tools）
 	string escaped = escapeJson(question);
 	string body = "{\"model\":\"deepseek-chat\",\"messages\":[{\"role\":\"user\",\"content\":\""
 	              + escaped + "\"}]}";
@@ -172,89 +169,57 @@ string ChatBot::callDeepSeekAPI(string question) {
 	remove(tempFile.c_str());
 
 	if (response.empty()) return "API调用失败：无响应，请检查网络连接。";
+	if (response.find("\"error\"") != string::npos)
+		return "API返回错误，请检查API Key是否正确。";
 	string content = parseAPIResponse(response);
-	if (content.empty()) {
-		if (response.find("\"error\"") != string::npos)
-			return "API返回错误，请检查API Key是否正确。";
-		return "API返回格式异常，请稍后重试。";
-	}
+	if (content.empty()) return "API返回格式异常，请稍后重试。";
 	return content;
 }
 
 // ==================== Agent 工具调用 ====================
 
 string ChatBot::buildToolsJSON() {
-	// 定义三个可用工具
 	return "["
-		"{"
-			"\"type\":\"function\","
-			"\"function\":{"
-				"\"name\":\"weather\","
-				"\"description\":\"查询指定城市的天气\","
-				"\"parameters\":{"
-					"\"type\":\"object\","
-					"\"properties\":{"
-						"\"city\":{\"type\":\"string\",\"description\":\"城市名，如北京\"}"
-					"},"
-					"\"required\":[\"city\"]"
-				"}"
-			"}"
-		"},"
-		"{"
-			"\"type\":\"function\","
-			"\"function\":{"
-				"\"name\":\"music\","
-				"\"description\":\"播放、暂停、停止音乐或查看歌单\","
-				"\"parameters\":{"
-					"\"type\":\"object\","
-					"\"properties\":{"
-						"\"action\":{\"type\":\"string\",\"description\":\"play/暂停/停止/歌单\"},"
-						"\"song\":{\"type\":\"string\",\"description\":\"歌曲名\"}"
-					"},"
-					"\"required\":[\"action\"]"
-				"}"
-			"}"
-		"},"
-		"{"
-			"\"type\":\"function\","
-			"\"function\":{"
-				"\"name\":\"calculator\","
-				"\"description\":\"执行数学运算\","
-				"\"parameters\":{"
-					"\"type\":\"object\","
-					"\"properties\":{"
-						"\"expr\":{\"type\":\"string\",\"description\":\"算式，如 5+3\"}"
-					"},"
-					"\"required\":[\"expr\"]"
-				"}"
-			"}"
-		"}"
+		"{\"type\":\"function\",\"function\":{"
+			"\"name\":\"weather\","
+			"\"description\":\"查询指定城市天气\","
+			"\"parameters\":{\"type\":\"object\",\"properties\":{"
+				"\"city\":{\"type\":\"string\",\"description\":\"城市名\"}"
+			"},\"required\":[\"city\"]}"
+		"}},"
+		"{\"type\":\"function\",\"function\":{"
+			"\"name\":\"music\","
+			"\"description\":\"播放、暂停、停止音乐或查看歌单\","
+			"\"parameters\":{\"type\":\"object\",\"properties\":{"
+				"\"action\":{\"type\":\"string\",\"description\":\"play/暂停/停止/歌单\"},"
+				"\"song\":{\"type\":\"string\",\"description\":\"歌曲名\"}"
+			"},\"required\":[\"action\"]}"
+		"}},"
+		"{\"type\":\"function\",\"function\":{"
+			"\"name\":\"calculator\","
+			"\"description\":\"计算数学表达式\","
+			"\"parameters\":{\"type\":\"object\",\"properties\":{"
+				"\"expr\":{\"type\":\"string\",\"description\":\"算式如5+3\"}"
+			"},\"required\":[\"expr\"]}"
+		"}}"
 	"]";
 }
 
 vector<ToolCall> ChatBot::parseToolCalls(string json) {
 	vector<ToolCall> calls;
-	// 解析 assistant 消息中的 tool_calls 数组
-	// {"choices":[{"message":{"tool_calls":[{"function":{"name":"weather","arguments":"{\"city\":\"北京\"}"}}]}}]}
 	string marker = "\"tool_calls\":[";
 	size_t pos = json.find(marker);
 	if (pos == string::npos) return calls;
 
 	pos += marker.length();
-	// 逐个提取 function.name 和 function.arguments
 	while (pos < json.length()) {
-		// 找下一个 "name":
 		size_t namePos = json.find("\"name\":\"", pos);
 		if (namePos == string::npos || namePos > json.find("]", pos)) break;
-
 		namePos += 8;
 		string name;
-		while (namePos < json.length() && json[namePos] != '"') {
-			name += json[namePos++];
-		}
+		while (namePos < json.length() && json[namePos] != '"') name += json[namePos++];
 		if (name.empty()) break;
 
-		// 找 "arguments":
 		size_t argsPos = json.find("\"arguments\":\"", namePos);
 		if (argsPos == string::npos || argsPos > json.find("]", pos)) break;
 
@@ -274,103 +239,106 @@ vector<ToolCall> ChatBot::parseToolCalls(string json) {
 		tc.name = name;
 		tc.args = args;
 		calls.push_back(tc);
-
-		// 跳过已处理的部分
 		pos = argsPos + 1;
 	}
 	return calls;
 }
 
 string ChatBot::executeAgentLoop(string question) {
-	// 构造 messages：system + 用户输入
+	// Step 1: 构造基础 messages
 	string messages = "[";
-
-	// system prompt
-	messages += "{\"role\":\"system\",\"content\":\"你是数字人助手，能用工具查询天气、播放音乐、计算数学。"
-	             "当用户问天气时调用weather工具，问音乐时调用music工具，问计算时调用calculator工具。用中文回复。\"}";
-
-	// 把 chatHistory 也加进去（如果有）
+	messages += "{\"role\":\"system\",\"content\":\"你是数字人助手，能查询天气、播放音乐、计算数学。用中文简洁回复。\"}";
 	for (size_t i = 0; i < chatHistory.size(); i++) {
 		messages += ",{\"role\":\"user\",\"content\":\"" + escapeJson(chatHistory[i].first) + "\"}";
 		messages += ",{\"role\":\"assistant\",\"content\":\"" + escapeJson(chatHistory[i].second) + "\"}";
 	}
-
 	messages += ",{\"role\":\"user\",\"content\":\"" + escapeJson(question) + "\"}";
 	messages += "]";
 
 	string tools = buildToolsJSON();
+	string tempFile = "api_request_temp.json";
 
-	const int MAX_ROUNDS = 3; // 最多 3 轮 Agent 循环
-	string finalAnswer;
-
-	for (int round = 0; round < MAX_ROUNDS; round++) {
-		// 构造带 tools 的请求体
-		string body = "{\"model\":\"deepseek-chat\",\"messages\":" + messages
-		              + ",\"tools\":" + tools + "}";
-
-		string tempFile = "api_request_temp.json";
+	// Step 2: 第一轮 — 带 tools，让模型决定是否调用工具
+	string body1 = "{\"model\":\"deepseek-chat\",\"messages\":" + messages
+	               + ",\"tools\":" + tools + "}";
+	{
 		ofstream fout(tempFile);
-		if (!fout.is_open()) return "Agent调用失败：无法创建请求临时文件";
-		fout << body;
+		fout << body1;
 		fout.close();
+	}
+	string cmd1 = "curl -s https://api.deepseek.com/chat/completions "
+	              "-H \"Content-Type: application/json\" "
+	              "-H \"Authorization: Bearer " + apiKey + "\" "
+	              "-d @\"" + tempFile + "\"";
+	string resp1 = execCurl(cmd1);
+	remove(tempFile.c_str());
 
-		string cmd = "curl -s https://api.deepseek.com/chat/completions "
-		             "-H \"Content-Type: application/json\" "
-		             "-H \"Authorization: Bearer " + apiKey + "\" "
-		             "-d @\"" + tempFile + "\"";
+	if (resp1.empty()) return "API无响应。";
+	if (resp1.find("\"error\"") != string::npos) return "API错误，请检查Key。";
 
-		string response = execCurl(cmd);
-		remove(tempFile.c_str());
-
-		if (response.empty()) return "Agent调用失败：无响应。";
-		if (response.find("\"error\"") != string::npos)
-			return "Agent调用失败，请检查API Key。";
-
-		// 检查是否有 tool_calls
-		if (response.find("\"tool_calls\":[") != string::npos) {
-			vector<ToolCall> calls = parseToolCalls(response);
-			if (calls.empty()) return "Agent解析工具调用失败。";
-
-			// 执行工具并将结果注入 messages
-			for (size_t i = 0; i < calls.size(); i++) {
-				string result;
-				if (onToolCall) {
-					result = onToolCall(calls[i].name, calls[i].args);
-				} else {
-					result = "工具未注册";
-				}
-
-				cout << "\n[Agent 调用工具: " << calls[i].name << "(" << calls[i].args << ")]" << endl;
-
-				// 注入 assistant 的 tool_call 消息
-				messages += ",{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{"
-				           "\"id\":\"call_" + to_string(round) + "_" + to_string(i) + "\","
-				           "\"type\":\"function\","
-				           "\"function\":{\"name\":\"" + calls[i].name + "\","
-				           "\"arguments\":\"" + escapeJson(calls[i].args) + "\"}}]}";
-
-				// 注入 tool 返回结果
-				messages += ",{\"role\":\"tool\",\"tool_call_id\":\"call_"
-				           + to_string(round) + "_" + to_string(i) + "\","
-				           + "\"content\":\"" + escapeJson(result) + "\"}";
-			}
-			// 继续下一轮循环，让 LLM 根据工具结果生成最终回复
-			continue;
-		}
-
-		// 没有 tool_calls，解析 content
-		finalAnswer = parseAPIResponse(response);
-		if (!finalAnswer.empty()) break;
+	// 没有 tool_calls → 直接返回文本回复
+	if (resp1.find("\"tool_calls\":[") == string::npos) {
+		string c = parseAPIResponse(resp1);
+		return c.empty() ? "未能解析回复" : c;
 	}
 
+	// Step 3: 模型要求调用工具 → 执行工具
+	vector<ToolCall> calls = parseToolCalls(resp1);
+	if (calls.empty()) return "工具调用解析失败。";
+
+	// 存储工具执行结果，避免重复调用回调
+	vector<string> toolResults;
+	for (size_t i = 0; i < calls.size(); i++) {
+		string result = onToolCall ? onToolCall(calls[i].name, calls[i].args) : "工具未注册";
+		toolResults.push_back(result);
+		cout << "\n[Agent 调用工具: " << calls[i].name << "(" << calls[i].args << ")]" << endl;
+	}
+
+	// Step 4: 第二轮 — 不带 tools，直接给模型工具结果让它总结
+	string messages2 = "[";
+	messages2 += "{\"role\":\"system\",\"content\":\"你是数字人助手，根据工具返回的数据，用自然语言简洁回答用户。用中文。\"}";
+	for (size_t i = 0; i < chatHistory.size(); i++) {
+		messages2 += ",{\"role\":\"user\",\"content\":\"" + escapeJson(chatHistory[i].first) + "\"}";
+		messages2 += ",{\"role\":\"assistant\",\"content\":\"" + escapeJson(chatHistory[i].second) + "\"}";
+	}
+	messages2 += ",{\"role\":\"user\",\"content\":\"" + escapeJson(question) + "\"}";
+
+	// 注入 assistant tool_call（不含 content 字段，与 DeepSeek 兼容）
+	for (size_t i = 0; i < calls.size(); i++) {
+		messages2 += ",{\"role\":\"assistant\",\"tool_calls\":[{"
+		            "\"id\":\"call_00" + to_string(i) + "\","
+		            "\"type\":\"function\","
+		            "\"function\":{\"name\":\"" + calls[i].name + "\","
+		            "\"arguments\":\"" + escapeJson(calls[i].args) + "\"}}]}";
+		messages2 += ",{\"role\":\"tool\",\"tool_call_id\":\"call_00" + to_string(i) + "\","
+		            "\"content\":\"" + escapeJson(toolResults[i]) + "\"}";
+	}
+	messages2 += "]";
+
+	string body2 = "{\"model\":\"deepseek-chat\",\"messages\":" + messages2 + "}";
+	{
+		ofstream fout(tempFile);
+		fout << body2;
+		fout.close();
+	}
+	string cmd2 = "curl -s https://api.deepseek.com/chat/completions "
+	              "-H \"Content-Type: application/json\" "
+	              "-H \"Authorization: Bearer " + apiKey + "\" "
+	              "-d @\"" + tempFile + "\"";
+	string resp2 = execCurl(cmd2);
+	remove(tempFile.c_str());
+
+	if (resp2.empty()) return "第二轮API无响应。";
+	if (resp2.find("\"error\"") != string::npos) return "API错误，请检查Key。";
+
+	string finalAnswer = parseAPIResponse(resp2);
 	if (finalAnswer.empty()) {
-		finalAnswer = "Agent思考后没有给出回复，请再试一次。";
+		return "Agent未能生成回复。原始响应前80字符：\"" + resp2.substr(0, 80) + "\"";
 	}
 	return finalAnswer;
 }
 
 string ChatBot::parseAPIResponse(string json) {
-	// 查找 "content":" 标记
 	string marker = "\"content\":\"";
 	size_t pos = json.find(marker);
 	if (pos == string::npos) return "";
@@ -393,7 +361,7 @@ string ChatBot::parseAPIResponse(string json) {
 		} else if (json[i] == '\\') {
 			escaping = true;
 		} else if (json[i] == '"') {
-			break;  // 到达 content 结束位置
+			break;
 		} else {
 			content += json[i];
 		}
